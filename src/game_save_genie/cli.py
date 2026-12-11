@@ -2519,7 +2519,10 @@ def _run_setup_wizard(ctx: typer.Context) -> bool:
     console.print("  [bold]2[/bold]  OneDrive      (free 5 GB, sign in via browser)")
     console.print("  [bold]3[/bold]  Railway S3    (advanced: endpoint + keys from railway.app)")
     console.print("  [bold]4[/bold]  Not now")
-    choice = typer.prompt(
+    # Use click.prompt directly: typer.prompt coerces a click.Choice instance
+    # as an annotation and asserts on it (typer 0.29), crashing before the
+    # choice is read. click keeps the Choice validation and re-prompt.
+    choice = click.prompt(
         "Choice", default="1", type=click.Choice(["1", "2", "3", "4"]),
         show_choices=False,
     )
