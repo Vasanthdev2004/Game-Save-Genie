@@ -127,6 +127,43 @@ def test_a_declined_wizard_is_not_buried_by_the_dashboard(
     assert opened == [], "the dashboard covered the wizard's explanation"
 
 
+def test_first_run_wizard_accepts_a_numeric_choice(
+    tmp_path: Path, monkeypatch: object
+) -> None:
+    """Regression for #72: handing typer.prompt a click.Choice made Typer
+    assert before reading input, so choosing Google Drive crashed the wizard
+    on a fresh install instead of starting the rclone sign-in."""
+    import pytest
+
+    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+    from types import SimpleNamespace
+    from typing import Any
+
+    from game_save_genie import cli
+
+    chosen: list[str] = []
+
+    def fake_oauth(
+        config_path: object,
+        remote_name: str,
+        rclone_type: str,
+        provider: object,
+        pretty: str,
+    ) -> bool:
+        chosen.append(rclone_type)
+        return True
+
+    monkeypatch.setattr(cli, "_setup_oauth_remote", fake_oauth)
+    monkeypatch.setattr(cli, "_install_startup", lambda _: None)
+
+    # The wizard only reads ctx.obj; a real Context needs a vendored command.
+    ctx: Any = SimpleNamespace(obj={"config_path": str(tmp_path / "config.yaml")})
+    # "1" selects Google Drive; "n" declines the autostart prompt.
+    with runner.isolation(input="1\nn\n"):
+        assert cli._run_setup_wizard(ctx) is True
+    assert chosen == ["drive"]
+
+
 def test_help_flag_never_opens_the_dashboard(tmp_path: Path, monkeypatch: object) -> None:
     """`gsg --help` must always be help, even on a configured tty."""
     import pytest
